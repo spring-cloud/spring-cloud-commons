@@ -19,6 +19,7 @@ package org.springframework.cloud.context.environment;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
@@ -29,6 +30,7 @@ import org.springframework.core.env.MutablePropertySources;
 import org.springframework.jmx.export.annotation.ManagedOperation;
 import org.springframework.jmx.export.annotation.ManagedResource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 /**
  * Entry point for making local (but volatile) changes to the {@link Environment} of a
@@ -43,6 +45,11 @@ import org.springframework.stereotype.Component;
 public class EnvironmentManager implements ApplicationEventPublisherAware {
 
 	private static final String MANAGER_PROPERTY_SOURCE = "manager";
+
+	/**
+	 * The property for writable valid keys regular expression.
+	 */
+	public static final String VALID_KEYS_REGEX_PROPERTY = "management.endpoint.env.post.valid-keys-regex";
 
 	private Map<String, Object> map = new LinkedHashMap<>();
 
@@ -81,6 +88,10 @@ public class EnvironmentManager implements ApplicationEventPublisherAware {
 
 	@ManagedOperation
 	public void setProperty(String name, String value) {
+		String validKeysRegex = this.environment.getProperty(VALID_KEYS_REGEX_PROPERTY);
+		if (!StringUtils.hasText(validKeysRegex) || !Pattern.compile(validKeysRegex).matcher(name).matches()) {
+			throw new IllegalArgumentException("Invalid key " + name);
+		}
 		if (!this.environment.getPropertySources().contains(MANAGER_PROPERTY_SOURCE)) {
 			synchronized (this.map) {
 				if (!this.environment.getPropertySources().contains(MANAGER_PROPERTY_SOURCE)) {

@@ -39,7 +39,7 @@ import static org.assertj.core.api.BDDAssertions.then;
  * @author Dave Syer
  *
  */
-@SpringBootTest(classes = Application.class)
+@SpringBootTest(classes = Application.class, properties = "management.endpoint.env.post.valid-keys-regex=.*")
 public class RefreshScopeWebIntegrationTests {
 
 	@Autowired

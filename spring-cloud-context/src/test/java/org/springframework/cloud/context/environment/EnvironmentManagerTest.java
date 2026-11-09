@@ -23,6 +23,7 @@ import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.env.MockEnvironment;
 
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
@@ -34,6 +35,7 @@ public class EnvironmentManagerTest {
 	@Test
 	public void testCorrectEvents() {
 		MockEnvironment environment = new MockEnvironment();
+		environment.setProperty(EnvironmentManager.VALID_KEYS_REGEX_PROPERTY, ".*");
 		ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 		EnvironmentManager environmentManager = new EnvironmentManager(environment);
 		environmentManager.setApplicationEventPublisher(publisher);
@@ -55,6 +57,27 @@ public class EnvironmentManagerTest {
 		then(eventCaptor.getValue()).isInstanceOf(EnvironmentChangeEvent.class);
 		event = (EnvironmentChangeEvent) eventCaptor.getValue();
 		then(event.getKeys()).containsExactly("foo");
+	}
+
+	@Test
+	public void testSetPropertyFailsWithoutValidKeysRegex() {
+		MockEnvironment environment = new MockEnvironment();
+		EnvironmentManager environmentManager = new EnvironmentManager(environment);
+
+		assertThatIllegalArgumentException().isThrownBy(() -> environmentManager.setProperty("foo", "bar"))
+			.withMessageContaining("Invalid key foo");
+		then(environment.getProperty("foo")).isNull();
+	}
+
+	@Test
+	public void testSetPropertyFailsForNonMatchingKey() {
+		MockEnvironment environment = new MockEnvironment();
+		environment.setProperty(EnvironmentManager.VALID_KEYS_REGEX_PROPERTY, "foo.*");
+		EnvironmentManager environmentManager = new EnvironmentManager(environment);
+
+		assertThatIllegalArgumentException().isThrownBy(() -> environmentManager.setProperty("bar", "baz"))
+			.withMessageContaining("Invalid key bar");
+		then(environment.getProperty("bar")).isNull();
 	}
 
 }

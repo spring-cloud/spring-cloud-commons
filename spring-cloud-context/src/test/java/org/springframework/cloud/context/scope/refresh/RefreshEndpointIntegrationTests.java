@@ -45,7 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
-import static org.springframework.cloud.context.environment.WritableEnvironmentEndpointWebExtension.VALID_KEYS_REGEX_PROPERTY;
+import static org.springframework.cloud.context.environment.EnvironmentManager.VALID_KEYS_REGEX_PROPERTY;
 
 /**
  * @author Dave Syer
