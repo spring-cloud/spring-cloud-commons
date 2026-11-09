@@ -19,14 +19,12 @@ package org.springframework.cloud.context.environment;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.springframework.boot.actuate.endpoint.Show;
 import org.springframework.boot.actuate.endpoint.annotation.DeleteOperation;
 import org.springframework.boot.actuate.endpoint.annotation.WriteOperation;
 import org.springframework.boot.actuate.endpoint.web.annotation.EndpointWebExtension;
 import org.springframework.boot.actuate.env.EnvironmentEndpointWebExtension;
-import org.springframework.util.StringUtils;
 
 /**
  * MVC endpoint for the {@link EnvironmentManager}, providing a POST to /env as a simple
@@ -40,10 +38,10 @@ public class WritableEnvironmentEndpointWebExtension extends EnvironmentEndpoint
 
 	/**
 	 * The property for writable valid keys regular expression.
+	 * @deprecated use {@link EnvironmentManager#VALID_KEYS_REGEX_PROPERTY}
 	 */
-	public static final String VALID_KEYS_REGEX_PROPERTY = "management.endpoint.env.post.valid-keys-regex";
-
-	private final Pattern validKeysPattern;
+	@Deprecated
+	public static final String VALID_KEYS_REGEX_PROPERTY = EnvironmentManager.VALID_KEYS_REGEX_PROPERTY;
 
 	private EnvironmentManager environment;
 
@@ -51,22 +49,12 @@ public class WritableEnvironmentEndpointWebExtension extends EnvironmentEndpoint
 			Show showValues, Set<String> roles) {
 		super(endpoint, showValues, roles);
 		this.environment = environment;
-		String validKeysRegex = this.environment.getEnvironment().getProperty(VALID_KEYS_REGEX_PROPERTY);
-		if (StringUtils.hasText(validKeysRegex)) {
-			validKeysPattern = Pattern.compile(validKeysRegex);
-		}
-		else {
-			validKeysPattern = null;
-		}
 	}
 
 	@WriteOperation
 	public Object write(String name, String value) {
-		if (validKeysPattern != null && validKeysPattern.matcher(name).matches()) {
-			this.environment.setProperty(name, value);
-			return Collections.singletonMap(name, value);
-		}
-		throw new IllegalArgumentException("Invalid key " + name);
+		this.environment.setProperty(name, value);
+		return Collections.singletonMap(name, value);
 	}
 
 	@DeleteOperation

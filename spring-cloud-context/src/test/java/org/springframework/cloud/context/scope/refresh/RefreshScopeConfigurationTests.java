@@ -23,6 +23,7 @@ import org.springframework.aop.scope.ScopedProxyUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
+import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.cloud.autoconfigure.LifecycleMvcEndpointAutoConfiguration;
 import org.springframework.cloud.autoconfigure.RefreshAutoConfiguration;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -53,6 +54,7 @@ public class RefreshScopeConfigurationTests {
 
 	private void refresh() {
 		EnvironmentManager environmentManager = this.context.getBean(EnvironmentManager.class);
+		TestPropertyValues.of(EnvironmentManager.VALID_KEYS_REGEX_PROPERTY + "=.*").applyTo(this.context);
 		environmentManager.setProperty("message", "Hello Dave!");
 		org.springframework.cloud.context.scope.refresh.RefreshScope scope = this.context
 			.getBean(org.springframework.cloud.context.scope.refresh.RefreshScope.class);
