@@ -55,4 +55,19 @@ public class EncryptorFactoryTests {
 		assertThatRuntimeException().isThrownBy(() -> new EncryptorFactory().create(key));
 	}
 
+	@Test
+	public void testShouldSupportWindowsLineEndingsInRsaPrivateKey() throws Exception {
+
+		String key = StreamUtils.copyToString(
+						new ClassPathResource("/example-test-rsa-private-key").getInputStream(),
+						StandardCharsets.US_ASCII)
+				.replace(System.lineSeparator(), "\r\n");
+
+		TextEncryptor encryptor = new EncryptorFactory().create(key);
+		String toEncrypt = "sample text to encrypt";
+		String encrypted = encryptor.encrypt(toEncrypt);
+
+		then(encryptor.decrypt(encrypted)).isEqualTo(toEncrypt);
+	}
+
 }
