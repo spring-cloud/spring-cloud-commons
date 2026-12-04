@@ -17,7 +17,7 @@
 package org.springframework.cloud.bootstrap.encrypt;
 
 import java.nio.charset.StandardCharsets;
-
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.cloud.context.encrypt.EncryptorFactory;
@@ -58,10 +58,10 @@ public class EncryptorFactoryTests {
 	@Test
 	public void testShouldSupportWindowsLineEndingsInRsaPrivateKey() throws Exception {
 
-		String key = StreamUtils.copyToString(
-						new ClassPathResource("/example-test-rsa-private-key").getInputStream(),
-						StandardCharsets.US_ASCII)
-				.replace(System.lineSeparator(), "\r\n");
+		String key = StreamUtils.copyToString(new ClassPathResource("/example-test-rsa-private-key").getInputStream(),
+					StandardCharsets.US_ASCII)
+			.lines()
+			.collect(Collectors.joining("\r\n"));
 
 		TextEncryptor encryptor = new EncryptorFactory().create(key);
 		String toEncrypt = "sample text to encrypt";
