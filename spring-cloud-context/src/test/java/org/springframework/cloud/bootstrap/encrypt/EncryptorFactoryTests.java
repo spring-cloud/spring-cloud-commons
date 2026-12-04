@@ -59,7 +59,8 @@ public class EncryptorFactoryTests {
 	@Test
 	public void testShouldSupportWindowsLineEndingsInRsaPrivateKey() throws Exception {
 
-		String key = StreamUtils.copyToString(new ClassPathResource("/example-test-rsa-private-key").getInputStream(),
+		String key = StreamUtils
+			.copyToString(new ClassPathResource("/example-test-rsa-private-key").getInputStream(),
 					StandardCharsets.US_ASCII)
 			.lines()
 			.collect(Collectors.joining("\r\n"));
