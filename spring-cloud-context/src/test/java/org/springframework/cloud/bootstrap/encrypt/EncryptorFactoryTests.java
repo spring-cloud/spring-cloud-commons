@@ -18,6 +18,7 @@ package org.springframework.cloud.bootstrap.encrypt;
 
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
 
 import org.springframework.cloud.context.encrypt.EncryptorFactory;
