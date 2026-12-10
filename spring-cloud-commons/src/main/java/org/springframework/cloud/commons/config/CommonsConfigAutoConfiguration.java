@@ -21,16 +21,16 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.util.ObjectUtils;
 
 /**
  * @author Spencer Gibb
  * @since 3.1.0
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 public class CommonsConfigAutoConfiguration {
 
 	@Bean

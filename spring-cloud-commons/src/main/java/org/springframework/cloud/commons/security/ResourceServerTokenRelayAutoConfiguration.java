@@ -25,6 +25,7 @@ import java.lang.annotation.Target;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.AllNestedConditions;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -51,7 +52,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * @author Dave Syer
  *
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 // @AutoConfigureAfter(OAuth2AutoConfiguration.class)
 // @ResourceServerTokenRelayAutoConfiguration.ConditionalOnOAuth2ClientInResourceServer
 // @ConditionalOnClass(ResourceServerConfiguration.class)
