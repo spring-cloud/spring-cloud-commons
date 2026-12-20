@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,25 @@ abstract class AbstractLoadBalancerExchangeFilterFunctionIntegrationTests {
 			.block();
 		then(response.getStatusCode()).isEqualTo(HttpStatus.OK);
 		then(response.getBody()).isEqualTo("Hello World");
+	}
+
+	@Test
+	void httpRequestCallbackAppliedToLoadBalancedRequest() {
+		AtomicReference<URI> callbackUri = new AtomicReference<>();
+
+		ResponseEntity<String> response = WebClient.builder()
+			.baseUrl("http://testservice")
+			.filter(loadBalancerFunction)
+			.build()
+			.get()
+			.uri("/hello")
+			.httpRequest(httpRequest -> callbackUri.set(httpRequest.getURI()))
+			.retrieve()
+			.toEntity(String.class)
+			.block();
+
+		then(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		then(callbackUri.get()).isEqualTo(URI.create("http://localhost:" + port + "/hello"));
 	}
 
 	@Test

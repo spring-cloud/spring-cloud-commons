@@ -48,18 +48,12 @@ public final class ExchangeFilterFunctionUtils {
 			String instanceIdCookieName, boolean addServiceInstanceCookie,
 			List<LoadBalancerClientRequestTransformer> transformers) {
 		URI originalUrl = request.url();
-		ClientRequest clientRequest = ClientRequest
-			.create(request.method(), LoadBalancerUriTools.reconstructURI(serviceInstance, originalUrl))
-			.headers(headers -> headers.addAll(request.headers()))
-			.cookies(cookies -> {
-				cookies.addAll(request.cookies());
-				if (StringUtils.hasLength(instanceIdCookieName) && addServiceInstanceCookie) {
-					cookies.add(instanceIdCookieName, serviceInstance.getInstanceId());
-				}
-			})
-			.attributes(attributes -> attributes.putAll(request.attributes()))
-			.body(request.body())
-			.build();
+		ClientRequest.Builder builder = ClientRequest.from(request)
+			.url(LoadBalancerUriTools.reconstructURI(serviceInstance, originalUrl));
+		if (StringUtils.hasLength(instanceIdCookieName) && addServiceInstanceCookie) {
+			builder.cookie(instanceIdCookieName, serviceInstance.getInstanceId());
+		}
+		ClientRequest clientRequest = builder.build();
 		if (transformers != null) {
 			for (LoadBalancerClientRequestTransformer transformer : transformers) {
 				clientRequest = transformer.transformRequest(clientRequest, serviceInstance);
