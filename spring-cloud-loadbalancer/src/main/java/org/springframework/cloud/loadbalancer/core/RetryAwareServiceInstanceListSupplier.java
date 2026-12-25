@@ -63,7 +63,8 @@ public class RetryAwareServiceInstanceListSupplier extends DelegatingServiceInst
 			ServiceInstance previousServiceInstance) {
 		List<ServiceInstance> filteredInstances = new ArrayList<>(instances);
 		if (previousServiceInstance != null) {
-			filteredInstances.remove(previousServiceInstance);
+			// Weighted lists can contain the same instance more than once
+			filteredInstances.removeIf(previousServiceInstance::equals);
 		}
 		if (filteredInstances.size() > 0) {
 			return filteredInstances;
