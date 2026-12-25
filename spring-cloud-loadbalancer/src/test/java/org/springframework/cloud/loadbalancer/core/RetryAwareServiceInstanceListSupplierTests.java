@@ -17,6 +17,7 @@
 package org.springframework.cloud.loadbalancer.core;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +47,10 @@ class RetryAwareServiceInstanceListSupplierTests {
 		return new DefaultServiceInstance(serviceId, serviceId, host, 80, secure);
 	}
 
+	private ServiceInstance weightedInstance(String host, int weight) {
+		return new DefaultServiceInstance(host, serviceId, host, 80, false, Map.of("weight", String.valueOf(weight)));
+	}
+
 	@Test
 	void shouldReturnEmptyListIfNoInstances() {
 		ServiceInstanceListSupplier delegate = ServiceInstanceListSuppliers.from(serviceId);
@@ -63,6 +68,37 @@ class RetryAwareServiceInstanceListSupplierTests {
 		ServiceInstance secondInstance = instance(serviceId, "2host-secure", true);
 		ServiceInstanceListSupplier delegate = ServiceInstanceListSuppliers.from(serviceId, firstInstance,
 				secondInstance);
+		ServiceInstanceListSupplier supplier = new RetryAwareServiceInstanceListSupplier(delegate);
+
+		List<ServiceInstance> returnedInstances = supplier
+			.get(new DefaultRequest<>(new RetryableRequestContext(firstInstance)))
+			.blockFirst();
+
+		assertThat(returnedInstances).containsExactly(secondInstance);
+	}
+
+	@Test
+	void shouldFilterOutAllOccurrencesOfPreviousWeightedInstance() {
+		ServiceInstance firstInstance = weightedInstance("1host", 3);
+		ServiceInstance secondInstance = weightedInstance("2host", 2);
+		ServiceInstance thirdInstance = weightedInstance("3host", 1);
+		ServiceInstanceListSupplier delegate = new WeightedServiceInstanceListSupplier(
+				ServiceInstanceListSuppliers.from(serviceId, firstInstance, secondInstance, thirdInstance));
+		ServiceInstanceListSupplier supplier = new RetryAwareServiceInstanceListSupplier(delegate);
+
+		List<ServiceInstance> returnedInstances = supplier
+			.get(new DefaultRequest<>(new RetryableRequestContext(weightedInstance("1host", 3))))
+			.blockFirst();
+
+		assertThat(returnedInstances).containsExactlyInAnyOrder(secondInstance, secondInstance, thirdInstance);
+	}
+
+	@Test
+	void shouldFilterOutAllOccurrencesOfPreviousInstance() {
+		ServiceInstance firstInstance = instance(serviceId, "1host", false);
+		ServiceInstance secondInstance = instance(serviceId, "2host-secure", true);
+		ServiceInstanceListSupplier delegate = ServiceInstanceListSuppliers.from(serviceId, firstInstance,
+				secondInstance, firstInstance);
 		ServiceInstanceListSupplier supplier = new RetryAwareServiceInstanceListSupplier(delegate);
 
 		List<ServiceInstance> returnedInstances = supplier
