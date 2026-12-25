@@ -38,12 +38,14 @@ import org.springframework.retry.support.RetryTemplate;
 import org.springframework.util.Assert;
 import org.springframework.util.LinkedCaseInsensitiveMap;
 import org.springframework.util.StreamUtils;
+import org.springframework.web.client.RestClientException;
 
 /**
  * @author Ryan Baxter
  * @author Will Tran
  * @author Gang Li
  * @author Olga Maciaszek-Sharma
+ * @author rcolman6
  */
 @SuppressWarnings({ "unchecked", "rawtypes" })
 public class RetryLoadBalancerInterceptor implements BlockingLoadBalancerInterceptor {
@@ -75,6 +77,17 @@ public class RetryLoadBalancerInterceptor implements BlockingLoadBalancerInterce
 		Assert.state(serviceName != null, "Request URI does not contain a valid hostname: " + originalUri);
 		final LoadBalancedRetryPolicy retryPolicy = lbRetryFactory.createRetryPolicy(serviceName, loadBalancer);
 		RetryTemplate template = createRetryTemplate(serviceName, request, retryPolicy);
+		try {
+			return doExecute(template, retryPolicy, serviceName, request, body, execution);
+		}
+		catch (NoInstancesAvailableException exception) {
+			throw new RestClientException(exception.getMessage(), exception);
+		}
+	}
+
+	private ClientHttpResponse doExecute(RetryTemplate template, @Nullable LoadBalancedRetryPolicy retryPolicy,
+			String serviceName, HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
+			throws IOException {
 		return template.execute(context -> {
 			ServiceInstance serviceInstance = null;
 			if (context instanceof LoadBalancedRetryContext lbContext) {
@@ -115,6 +128,7 @@ public class RetryLoadBalancerInterceptor implements BlockingLoadBalancerInterce
 								CompletionContext.Status.DISCARD,
 								new DefaultRequest<>(new RetryableRequestContext(null, new RequestData(request), hint)),
 								lbResponse)));
+					throw new NoInstancesAvailableException(serviceName);
 				}
 			}
 			LoadBalancerRequestAdapter<ClientHttpResponse, RetryableRequestContext> lbRequest = new LoadBalancerRequestAdapter<>(

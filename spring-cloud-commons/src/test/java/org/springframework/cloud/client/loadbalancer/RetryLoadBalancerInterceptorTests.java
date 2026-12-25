@@ -53,6 +53,7 @@ import org.springframework.retry.backoff.BackOffInterruptedException;
 import org.springframework.retry.backoff.BackOffPolicy;
 import org.springframework.retry.backoff.NoBackOffPolicy;
 import org.springframework.retry.listener.RetryListenerSupport;
+import org.springframework.web.client.RestClientException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -61,7 +62,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -72,6 +75,7 @@ import static org.mockito.Mockito.withSettings;
  * @author Ryan Baxter
  * @author Gang Li
  * @author Olga Maciaszek-Sharma
+ * @author rcolman6
  */
 @SuppressWarnings({ "unchecked", "rawtypes" })
 @ExtendWith(MockitoExtension.class)
@@ -292,6 +296,33 @@ public class RetryLoadBalancerInterceptorTests {
 		ClientHttpRequestExecution execution = mock(ClientHttpRequestExecution.class);
 		assertThatIOException().isThrownBy(() -> interceptor.intercept(request, body, execution));
 		verify(lbRequestFactory).createRequest(request, body, execution);
+	}
+
+	@Test
+	void shouldThrowRestClientExceptionWhenNoInstancesLeftOnRetry() throws Exception {
+		HttpRequest request = mock(HttpRequest.class);
+		when(request.getURI()).thenReturn(new URI("http://foo"));
+		LoadBalancedRetryPolicy policy = mock(LoadBalancedRetryPolicy.class);
+		when(policy.canRetryNextServer(any(LoadBalancedRetryContext.class))).thenReturn(true);
+		when(policy.retryableException(isNull())).thenReturn(true);
+		when(policy.retryableException(any(IOException.class))).thenReturn(true);
+		doAnswer(invocation -> {
+			invocation.getArgument(0, LoadBalancedRetryContext.class).setServiceInstance(null);
+			return null;
+		}).when(policy).registerThrowable(any(), any());
+		ServiceInstance serviceInstance = mock(ServiceInstance.class);
+		when(client.choose(eq("foo"), any())).thenReturn(serviceInstance).thenReturn(null);
+		when(client.execute(eq("foo"), eq(serviceInstance), any(LoadBalancerRequest.class)))
+			.thenThrow(new IOException());
+		when(lbRequestFactory.createRequest(any(), any(), any())).thenReturn(mock(LoadBalancerRequest.class));
+		RetryLoadBalancerInterceptor interceptor = new RetryLoadBalancerInterceptor(client, lbRequestFactory,
+				new MyLoadBalancedRetryFactory(policy), lbFactory);
+
+		assertThatExceptionOfType(RestClientException.class)
+			.isThrownBy(() -> interceptor.intercept(request, new byte[] {}, mock(ClientHttpRequestExecution.class)))
+			.withMessage("No instances available for foo")
+			.withCauseInstanceOf(NoInstancesAvailableException.class);
+		verify(client, times(2)).choose(eq("foo"), any());
 	}
 
 	private static ServiceInstance defaultServiceInstance() {
