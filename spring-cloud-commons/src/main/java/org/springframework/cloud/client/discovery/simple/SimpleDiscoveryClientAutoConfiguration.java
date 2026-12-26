@@ -16,11 +16,11 @@
 
 package org.springframework.cloud.client.discovery.simple;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.cloud.client.CommonsClientAutoConfiguration;
 import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientConfigurations.StandardSimpleDiscoveryClientConfiguration;
 import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientConfigurations.WebApplicationSimpleDiscoveryClientConfiguration;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
 /**
@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Import;
  * @author Biju Kunjummen
  * @author Charu Covindane
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 @AutoConfigureBefore({ CommonsClientAutoConfiguration.class })
 @Import({ StandardSimpleDiscoveryClientConfiguration.class, WebApplicationSimpleDiscoveryClientConfiguration.class })
 public class SimpleDiscoveryClientAutoConfiguration {

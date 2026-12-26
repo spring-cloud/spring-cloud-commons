@@ -16,6 +16,7 @@
 
 package org.springframework.cloud.loadbalancer.config;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -47,7 +48,7 @@ import org.springframework.retry.support.RetryTemplate;
  * @author Gandhimathi Velusamy
  * @since 2.1.3
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 @LoadBalancerClients
 @AutoConfigureAfter(LoadBalancerAutoConfiguration.class)
 @AutoConfigureBefore({ org.springframework.cloud.client.loadbalancer.LoadBalancerAutoConfiguration.class })

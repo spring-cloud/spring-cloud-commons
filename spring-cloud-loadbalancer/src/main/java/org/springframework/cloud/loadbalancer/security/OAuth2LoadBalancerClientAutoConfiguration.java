@@ -16,6 +16,7 @@
 
 package org.springframework.cloud.loadbalancer.security;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerInterceptor;
@@ -26,7 +27,7 @@ import org.springframework.context.annotation.Configuration;
  * @author Dave Syer
  *
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 // @ConditionalOnClass(OAuth2RestTemplate.class)
 @ConditionalOnProperty("spring.cloud.oauth2.load-balanced.enabled")
 // @AutoConfigureAfter(OAuth2AutoConfiguration.class)
