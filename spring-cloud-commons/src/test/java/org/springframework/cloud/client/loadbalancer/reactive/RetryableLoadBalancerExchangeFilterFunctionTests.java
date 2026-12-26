@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerProperties;
@@ -39,6 +40,7 @@ import org.springframework.web.reactive.function.client.ExchangeFunction;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -48,6 +50,7 @@ import static org.mockito.Mockito.when;
  *
  * @author Olga Maciaszek-Sharma
  * @author Kumar Prabhash Anand
+ * @author Dian Fu
  * @since 3.0.0
  */
 @SuppressWarnings("unchecked")
@@ -92,6 +95,49 @@ class RetryableLoadBalancerExchangeFilterFunctionTests {
 		inOrder.verify(next, times(2)).exchange(any());
 		inOrder.verify(factory, times(1)).getInstance(any());
 		inOrder.verify(next, times(2)).exchange(any());
+	}
+
+	@Test
+	void shouldNotRetryPostOnRetryableException() {
+		IOException failure = new IOException();
+		when(clientRequest.method()).thenReturn(HttpMethod.POST);
+		when(next.exchange(any())).thenReturn(Mono.error(failure));
+
+		StepVerifier.create(filterFunction.filter(clientRequest, next))
+			.expectErrorMatches(error -> error == failure)
+			.verify();
+
+		verify(next).exchange(any());
+		verify(factory).getInstance(any());
+	}
+
+	@Test
+	void shouldRetryPostOnExceptionWhenAllOperationsAreEnabled() {
+		properties.getRetry().setRetryOnAllOperations(true);
+		when(clientRequest.method()).thenReturn(HttpMethod.POST);
+		when(clientResponse.statusCode()).thenReturn(HttpStatus.OK);
+		when(next.exchange(any())).thenReturn(Mono.error(new IOException())).thenReturn(Mono.just(clientResponse));
+
+		StepVerifier.create(filterFunction.filter(clientRequest, next)).expectNext(clientResponse).verifyComplete();
+
+		verify(next, times(2)).exchange(any());
+		verify(factory).getInstance(any());
+	}
+
+	@Test
+	void shouldReevaluateMethodPolicyForEachRetryableResponse() {
+		LoadBalancerRetryPolicy policy = spy(new RetryableExchangeFilterFunctionLoadBalancerRetryPolicy(properties));
+		when(policy.canRetryOnMethod(HttpMethod.GET)).thenReturn(true, false);
+		RetryableLoadBalancerExchangeFilterFunction filter = new RetryableLoadBalancerExchangeFilterFunction(
+				serviceId -> policy, factory, Collections.emptyList());
+		when(clientRequest.method()).thenReturn(HttpMethod.GET);
+		when(clientResponse.statusCode()).thenReturn(HttpStatus.NOT_FOUND);
+		when(next.exchange(any())).thenReturn(Mono.just(clientResponse));
+
+		StepVerifier.create(filter.filter(clientRequest, next)).expectNext(clientResponse).verifyComplete();
+
+		verify(next, times(2)).exchange(any());
+		verify(factory).getInstance(any());
 	}
 
 	@Test
@@ -140,7 +186,7 @@ class RetryableLoadBalancerExchangeFilterFunctionTests {
 		when(clientResponse.statusCode()).thenReturn(HttpStatus.NOT_FOUND);
 		when(next.exchange(any())).thenReturn(Mono.just(clientResponse));
 
-		filterFunction.filter(clientRequest, next).subscribe();
+		StepVerifier.create(filterFunction.filter(clientRequest, next)).expectNext(clientResponse).verifyComplete();
 
 		verify(next, times(1)).exchange(any());
 		verify(factory, times(1)).getInstance(any());

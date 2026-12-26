@@ -16,6 +16,8 @@
 
 package org.springframework.cloud.client.loadbalancer.reactive;
 
+import reactor.core.Exceptions;
+
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.client.ClientRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * Stores the data for a load-balanced call that is being retried.
  *
  * @author Olga Maciaszek-Sharma
+ * @author Dian Fu
  * @since 3.0.0
  */
 public class LoadBalancerRetryContext {
@@ -32,6 +35,8 @@ public class LoadBalancerRetryContext {
 	private final ClientRequest request;
 
 	private ClientResponse clientResponse;
+
+	private RetryableStatusCodeException statusCodeException;
 
 	private Integer retriesSameServiceInstance = 0;
 
@@ -123,6 +128,16 @@ public class LoadBalancerRetryContext {
 	 */
 	protected HttpMethod getRequestMethod() {
 		return request.method();
+	}
+
+	RetryableStatusCodeException newStatusCodeException() {
+		statusCodeException = new RetryableStatusCodeException();
+		return statusCodeException;
+	}
+
+	boolean isStatusCodeRetry(Throwable failure) {
+		return statusCodeException != null && (failure == statusCodeException
+				|| (Exceptions.isRetryExhausted(failure) && failure.getCause() == statusCodeException));
 	}
 
 }
