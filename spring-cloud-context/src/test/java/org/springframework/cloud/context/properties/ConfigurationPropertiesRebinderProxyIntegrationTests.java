@@ -23,6 +23,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
@@ -48,6 +49,9 @@ import static org.assertj.core.api.BDDAssertions.then;
 public class ConfigurationPropertiesRebinderProxyIntegrationTests {
 
 	@Autowired
+	private ClientProperties client;
+
+	@Autowired
 	private TestProperties properties;
 
 	@Autowired
@@ -55,6 +59,21 @@ public class ConfigurationPropertiesRebinderProxyIntegrationTests {
 
 	@Autowired
 	private ConfigurableEnvironment environment;
+
+	@Test
+	@DirtiesContext
+	public void rebindUsesConfigurationPropertiesOnFactoryMethod() {
+		then(AopUtils.isAopProxy(this.client)).isTrue();
+		then(this.client.getName()).isEqualTo("custom");
+		this.rebinder.rebind();
+		then(this.client.getName()).isEqualTo("custom");
+		findTestProperties().remove("messages.name");
+		this.rebinder.rebind();
+		then(this.client.getName()).isEqualTo("factory-default");
+		TestPropertyValues.of("messages.name=updated").applyTo(this.environment);
+		this.rebinder.rebind();
+		then(this.client.getName()).isEqualTo("updated");
+	}
 
 	@Test
 	@DirtiesContext
@@ -124,8 +143,30 @@ public class ConfigurationPropertiesRebinderProxyIntegrationTests {
 	protected static class TestConfiguration {
 
 		@Bean
+		@ConfigurationProperties("messages")
+		protected ClientProperties clientProperties() {
+			ClientProperties client = new ClientProperties();
+			client.setName("factory-default");
+			return client;
+		}
+
+		@Bean
 		protected TestProperties properties() {
 			return new TestProperties();
+		}
+
+	}
+
+	protected static class ClientProperties {
+
+		private String name;
+
+		public String getName() {
+			return this.name;
+		}
+
+		public void setName(String name) {
+			this.name = name;
 		}
 
 	}
@@ -133,7 +174,7 @@ public class ConfigurationPropertiesRebinderProxyIntegrationTests {
 	@Aspect
 	protected static class Interceptor {
 
-		@Before("execution(* *..TestProperties.*(..))")
+		@Before("execution(* *..TestProperties.*(..)) || execution(* *..ClientProperties.*(..))")
 		public void before() {
 			System.err.println("Before");
 		}
