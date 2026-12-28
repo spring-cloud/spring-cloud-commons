@@ -58,6 +58,8 @@ You can see more information and examples of usage in the following sections:
 * xref:spring-cloud-commons/common-abstractions.adoc#webclinet-loadbalancer-client[Spring `WebClient` as a LoadBalancer Client]
 * xref:spring-cloud-commons/common-abstractions.adoc#webflux-with-reactive-loadbalancer[Spring `WebFlux WebClient` with `ReactorLoadBalancerExchangeFilterFunction`]
 
+NOTE: If no service instances are available, load-balanced `RestTemplate` and `RestClient` calls throw a `RestClientException` caused by a `NoInstancesAvailableException`. Calling `BlockingLoadBalancerClient#execute(String, LoadBalancerRequest)` directly throws the `NoInstancesAvailableException`, which is an `IllegalStateException`.
+
 [[loadbalancer-caching]]
 == Spring Cloud LoadBalancer Caching
 

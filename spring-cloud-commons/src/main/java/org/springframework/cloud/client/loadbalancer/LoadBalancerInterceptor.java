@@ -23,12 +23,14 @@ import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.Assert;
+import org.springframework.web.client.RestClientException;
 
 /**
  * @author Spencer Gibb
  * @author Dave Syer
  * @author Ryan Baxter
  * @author William Tran
+ * @author rcolman6
  */
 public class LoadBalancerInterceptor implements BlockingLoadBalancerInterceptor {
 
@@ -52,7 +54,12 @@ public class LoadBalancerInterceptor implements BlockingLoadBalancerInterceptor 
 		URI originalUri = request.getURI();
 		String serviceName = originalUri.getHost();
 		Assert.state(serviceName != null, "Request URI does not contain a valid hostname: " + originalUri);
-		return loadBalancer.execute(serviceName, requestFactory.createRequest(request, body, execution));
+		try {
+			return loadBalancer.execute(serviceName, requestFactory.createRequest(request, body, execution));
+		}
+		catch (NoInstancesAvailableException exception) {
+			throw new RestClientException(exception.getMessage(), exception);
+		}
 	}
 
 }

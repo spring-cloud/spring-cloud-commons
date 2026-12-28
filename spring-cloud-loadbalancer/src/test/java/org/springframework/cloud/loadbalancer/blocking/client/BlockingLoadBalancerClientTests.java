@@ -43,6 +43,7 @@ import org.springframework.cloud.client.loadbalancer.EmptyResponse;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerLifecycle;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerProperties;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerRequest;
+import org.springframework.cloud.client.loadbalancer.NoInstancesAvailableException;
 import org.springframework.cloud.client.loadbalancer.Request;
 import org.springframework.cloud.client.loadbalancer.Response;
 import org.springframework.cloud.client.loadbalancer.reactive.ReactiveLoadBalancer;
@@ -123,6 +124,8 @@ class BlockingLoadBalancerClientTests {
 			assertThat(exception).isNotNull();
 			assertThat(exception).isInstanceOf(IllegalStateException.class);
 			assertThat(exception).hasMessage("No instances available for unknownservice");
+			assertThat(exception).isInstanceOfSatisfying(NoInstancesAvailableException.class,
+					noInstances -> assertThat(noInstances.getServiceId()).isEqualTo("unknownservice"));
 		}
 	}
 
