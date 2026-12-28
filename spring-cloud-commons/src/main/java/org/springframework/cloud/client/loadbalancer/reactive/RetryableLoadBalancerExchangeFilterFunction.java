@@ -19,6 +19,7 @@ package org.springframework.cloud.client.loadbalancer.reactive;
 import java.net.URI;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -56,6 +57,7 @@ import static org.springframework.cloud.client.loadbalancer.reactive.ExchangeFil
  * {@link LoadBalancerRetryPolicy}.
  *
  * @author Olga Maciaszek-Sharma
+ * @author Dian Fu
  * @since 3.0.0
  */
 public class RetryableLoadBalancerExchangeFilterFunction implements LoadBalancedExchangeFilterFunction {
@@ -93,9 +95,9 @@ public class RetryableLoadBalancerExchangeFilterFunction implements LoadBalanced
 
 		LoadBalancerRetryPolicy retryPolicy = retryPolicyFactory.apply(serviceId);
 		Retry exchangeRetry = buildRetrySpec(properties.getRetry().getMaxRetriesOnSameServiceInstance(), true,
-				properties.getRetry(), retryPolicy);
+				properties.getRetry(), retryPolicy, loadBalancerRetryContext);
 		Retry filterRetry = buildRetrySpec(properties.getRetry().getMaxRetriesOnNextServiceInstance(), false,
-				properties.getRetry(), retryPolicy);
+				properties.getRetry(), retryPolicy, loadBalancerRetryContext);
 
 		Set<LoadBalancerLifecycle> supportedLifecycleProcessors = LoadBalancerLifecycleValidator
 			.getSupportedLifecycleProcessors(loadBalancerFactory.getInstances(serviceId, LoadBalancerLifecycle.class),
@@ -144,7 +146,7 @@ public class RetryableLoadBalancerExchangeFilterFunction implements LoadBalanced
 							LOG.debug(
 									String.format("Retrying on status code: %d", clientResponse.statusCode().value()));
 						}
-						throw new RetryableStatusCodeException();
+						throw loadBalancerRetryContext.newStatusCodeException();
 					}
 					return clientResponse;
 
@@ -155,7 +157,7 @@ public class RetryableLoadBalancerExchangeFilterFunction implements LoadBalanced
 				if (LOG.isDebugEnabled()) {
 					LOG.debug(String.format("Retrying on status code: %d", clientResponse.statusCode().value()));
 				}
-				throw new RetryableStatusCodeException();
+				throw loadBalancerRetryContext.newStatusCodeException();
 			}
 			return clientResponse;
 
@@ -163,23 +165,23 @@ public class RetryableLoadBalancerExchangeFilterFunction implements LoadBalanced
 	}
 
 	private Retry buildRetrySpec(int max, boolean transientErrors, LoadBalancerProperties.Retry retry,
-			LoadBalancerRetryPolicy retryPolicy) {
+			LoadBalancerRetryPolicy retryPolicy, LoadBalancerRetryContext context) {
 		if (!retry.isEnabled()) {
 			return Retry.max(0)
 				.filter(throwable -> isRetryException(throwable, retryPolicy))
 				.transientErrors(transientErrors);
 		}
+		Predicate<Throwable> retryFilter = throwable -> isRetryException(throwable, retryPolicy)
+				&& (context.isStatusCodeRetry(throwable) || retryPolicy.canRetryOnMethod(context.getRequestMethod()));
 		LoadBalancerProperties.Retry.Backoff backoffProperties = retry.getBackoff();
 		if (backoffProperties.isEnabled()) {
 			return RetrySpec.backoff(max, backoffProperties.getMinBackoff())
-				.filter(throwable -> isRetryException(throwable, retryPolicy))
+				.filter(retryFilter)
 				.maxBackoff(backoffProperties.getMaxBackoff())
 				.jitter(backoffProperties.getJitter())
 				.transientErrors(transientErrors);
 		}
-		return RetrySpec.max(max)
-			.filter(throwable -> isRetryException(throwable, retryPolicy))
-			.transientErrors(transientErrors);
+		return RetrySpec.max(max).filter(retryFilter).transientErrors(transientErrors);
 	}
 
 	private boolean shouldRetrySameServiceInstance(LoadBalancerRetryPolicy retryPolicy,
