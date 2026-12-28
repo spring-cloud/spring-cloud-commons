@@ -18,6 +18,7 @@ package org.springframework.cloud.context.properties;
 
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Collections;
@@ -44,6 +45,11 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactoryUtils;
+import org.springframework.beans.factory.aot.BeanInstanceSupplier;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.beans.factory.support.RegisteredBean;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.ConfigurationPropertiesBindingPostProcessor;
 import org.springframework.cloud.autoconfigure.RefreshAutoConfiguration.RefreshProperties;
@@ -53,6 +59,7 @@ import org.springframework.cloud.util.ProxyUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.ApplicationListener;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.env.Environment;
 import org.springframework.jmx.export.annotation.ManagedAttribute;
 import org.springframework.jmx.export.annotation.ManagedOperation;
@@ -229,12 +236,15 @@ public class ConfigurationPropertiesRebinder
 						Object target = ProxyUtils.getTargetObject(bean);
 						if (target != bean && !targetClass.isInterface()
 								&& !Modifier.isAbstract(targetClass.getModifiers())) {
-							Object freshBean = appContext.getAutowireCapableBeanFactory().createBean(targetClass);
+							Object freshBean = createReplacement(appContext.getAutowireCapableBeanFactory(), name,
+									targetClass);
 							Object freshTarget = AopUtils.isAopProxy(freshBean) ? ProxyUtils.getTargetObject(freshBean)
 									: freshBean;
 							// Keep the advice of every proxy layer
-							innermostAdvised(advised).setTargetSource(new SingletonTargetSource(freshTarget));
-							appContext.getAutowireCapableBeanFactory().destroyBean(target);
+							if (freshTarget != target) {
+								innermostAdvised(advised).setTargetSource(new SingletonTargetSource(freshTarget));
+								appContext.getAutowireCapableBeanFactory().destroyBean(target);
+							}
 						}
 						else {
 							Object boundDefaults = bindFreshInstance(target, name, appContext);
@@ -267,6 +277,22 @@ public class ConfigurationPropertiesRebinder
 		finally {
 			lock.unlock();
 		}
+	}
+
+	private Object createReplacement(AutowireCapableBeanFactory factory, String name, Class<?> targetClass) {
+		if (factory instanceof ConfigurableListableBeanFactory listable && listable.containsBeanDefinition(name)
+				&& listable.getMergedBeanDefinition(name) instanceof RootBeanDefinition definition) {
+			Method method = definition.getResolvedFactoryMethod();
+			if (method != null && AnnotatedElementUtils.hasAnnotation(method, ConfigurationProperties.class)) {
+				// Recreate the factory defaults, then bind using the name Boot uses to
+				// discover @ConfigurationProperties on the factory method.
+				Object instance = BeanInstanceSupplier
+					.forFactoryMethod(method.getDeclaringClass(), method.getName(), method.getParameterTypes())
+					.get(RegisteredBean.of(listable, name));
+				return factory.configureBean(instance, name);
+			}
+		}
+		return factory.createBean(targetClass);
 	}
 
 	/**
