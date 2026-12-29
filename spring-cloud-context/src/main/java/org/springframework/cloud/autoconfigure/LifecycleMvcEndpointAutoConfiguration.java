@@ -16,11 +16,11 @@
 
 package org.springframework.cloud.autoconfigure;
 
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cloud.context.environment.EnvironmentManager;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
@@ -31,7 +31,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
  * @author Dave Syer
  *
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 @AutoConfigureAfter(name = "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration")
 public class LifecycleMvcEndpointAutoConfiguration {
 

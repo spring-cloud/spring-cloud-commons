@@ -22,6 +22,7 @@ import org.springframework.boot.actuate.autoconfigure.env.EnvironmentEndpointAut
 import org.springframework.boot.actuate.autoconfigure.env.EnvironmentEndpointProperties;
 import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 import org.springframework.boot.actuate.env.EnvironmentEndpoint;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -34,7 +35,6 @@ import org.springframework.cloud.context.environment.EnvironmentManager;
 import org.springframework.cloud.context.environment.WritableEnvironmentEndpoint;
 import org.springframework.cloud.context.environment.WritableEnvironmentEndpointWebExtension;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 /**
@@ -44,7 +44,7 @@ import org.springframework.core.env.Environment;
  * @author Stephane Nicoll
  * @since 2.0.0
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 @ConditionalOnClass({ EnvironmentEndpoint.class, EnvironmentEndpointProperties.class })
 @ConditionalOnBean(EnvironmentManager.class)
 @AutoConfigureBefore(EnvironmentEndpointAutoConfiguration.class)
