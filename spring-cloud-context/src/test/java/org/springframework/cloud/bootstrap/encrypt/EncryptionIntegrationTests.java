@@ -16,19 +16,28 @@
 
 package org.springframework.cloud.bootstrap.encrypt;
 
+import java.util.HashMap;
+
 import org.junit.jupiter.api.Test;
 
+import org.springframework.boot.EnvironmentPostProcessor;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.bootstrap.BootstrapRegistry.InstanceSupplier;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.cloud.context.refresh.ContextRefresher;
 import org.springframework.cloud.context.test.TestConfigDataLocationResolver;
 import org.springframework.cloud.context.test.TestEnvPostProcessor;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.security.crypto.encrypt.Encryptors;
 import org.springframework.security.crypto.encrypt.TextEncryptor;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -173,6 +182,79 @@ public class EncryptionIntegrationTests {
 		TestConfigDataLocationResolver.config.clear();
 	}
 
+	// gh-1619
+	@Test
+	public void keyAddedByEnvironmentPostProcessor() {
+		try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TestConfiguration.class)
+			.web(WebApplicationType.NONE)
+			.properties("late.encrypt.key=pie")
+			.run()) {
+			then(context.getBean(TextEncryptor.class)
+				.decrypt("bf29452295df354e6153c5b31b03ef23c70e55fba24299aa85c63438f1c43c95")).isEqualTo("test");
+			then(context.getBean(KeyProperties.class).getKey()).isEqualTo("pie");
+		}
+	}
+
+	// gh-1619
+	@Test
+	public void keyStoreAddedByEnvironmentPostProcessor() {
+		try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TestConfiguration.class)
+			.web(WebApplicationType.NONE)
+			.properties("late.encrypt.key-store.location=classpath:/server.jks",
+					"late.encrypt.key-store.password=letmein", "late.encrypt.key-store.alias=mytestkey",
+					"late.encrypt.key-store.secret=changeme", "late.encrypt.rsa.strong=true")
+			.run()) {
+			TextEncryptor encryptor = context.getBean(TextEncryptor.class);
+			then(encryptor.decrypt(encryptor.encrypt("test"))).isEqualTo("test");
+			then(context.getBean(KeyProperties.class).getKeyStore().getAlias()).isEqualTo("mytestkey");
+			then(context.getBean(RsaProperties.class).isStrong()).isTrue();
+		}
+	}
+
+	// gh-1619
+	@Test
+	public void keyAddedByEnvironmentPostProcessorDoesNotReplaceBootstrapKey() {
+		try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TestConfiguration.class)
+			.web(WebApplicationType.NONE)
+			.properties("encrypt.key=pie", "late.encrypt.key=late")
+			.run()) {
+			then(context.getBean(TextEncryptor.class)
+				.decrypt("bf29452295df354e6153c5b31b03ef23c70e55fba24299aa85c63438f1c43c95")).isEqualTo("test");
+			then(context.getBean(KeyProperties.class).getKey()).isEqualTo("pie");
+		}
+	}
+
+	// gh-1619
+	@Test
+	public void keyAddedByEnvironmentPostProcessorDoesNotReplaceCustomTextEncryptor() {
+		TextEncryptor custom = Encryptors.noOpText();
+		try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TestConfiguration.class)
+			.web(WebApplicationType.NONE)
+			.addBootstrapRegistryInitializer(
+					registry -> registry.register(TextEncryptor.class, InstanceSupplier.of(custom)))
+			.properties("late.encrypt.key=pie")
+			.run()) {
+			then(context.getBean(TextEncryptor.class)).isSameAs(custom);
+		}
+	}
+
+	// gh-1619
+	@Test
+	public void keyAddedByEnvironmentPostProcessorDoesNotReplaceDelegate() {
+		TextEncryptor delegate = Encryptors.noOpText();
+		TextEncryptorUtils.FailsafeTextEncryptor failsafe = new TextEncryptorUtils.FailsafeTextEncryptor();
+		failsafe.setDelegate(delegate);
+		try (ConfigurableApplicationContext context = new SpringApplicationBuilder(TestConfiguration.class)
+			.web(WebApplicationType.NONE)
+			.addBootstrapRegistryInitializer(
+					registry -> registry.register(TextEncryptor.class, InstanceSupplier.of(failsafe)))
+			.properties("late.encrypt.key=pie")
+			.run()) {
+			then(context.getBean(TextEncryptor.class)).isSameAs(failsafe);
+			then(failsafe.getDelegate()).isSameAs(delegate);
+		}
+	}
+
 	@Configuration(proxyBeanMethods = false)
 	@EnableConfigurationProperties(PasswordProperties.class)
 	protected static class TestConfiguration {
@@ -183,6 +265,22 @@ public class EncryptionIntegrationTests {
 	@EnableAutoConfiguration
 	@EnableConfigurationProperties(PasswordProperties.class)
 	protected static class TestAutoConfiguration {
+
+	}
+
+	/**
+	 * Adds the properties below <code>late</code> after the config data has been
+	 * processed.
+	 */
+	static class LatePropertiesEnvironmentPostProcessor implements EnvironmentPostProcessor {
+
+		@Override
+		public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+			Binder.get(environment)
+				.bind("late", Bindable.mapOf(String.class, String.class))
+				.ifBound(late -> environment.getPropertySources()
+					.addFirst(new MapPropertySource("late", new HashMap<>(late))));
+		}
 
 	}
 

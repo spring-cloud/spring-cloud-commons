@@ -4,7 +4,8 @@ org.springframework.cloud.bootstrap.TestBootstrapConfiguration,\
 org.springframework.cloud.bootstrap.TestHigherPriorityBootstrapConfiguration
 
 org.springframework.boot.EnvironmentPostProcessor=\
-org.springframework.cloud.context.test.TestEnvPostProcessor
+org.springframework.cloud.context.test.TestEnvPostProcessor,\
+org.springframework.cloud.bootstrap.encrypt.EncryptionIntegrationTests$LatePropertiesEnvironmentPostProcessor
 
 # ConfigData Location Resolvers
 org.springframework.boot.context.config.ConfigDataLocationResolver=\
