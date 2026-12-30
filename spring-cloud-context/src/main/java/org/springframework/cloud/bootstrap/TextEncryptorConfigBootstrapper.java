@@ -24,6 +24,8 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.cloud.bootstrap.encrypt.KeyProperties;
 import org.springframework.cloud.bootstrap.encrypt.RsaProperties;
 import org.springframework.cloud.bootstrap.encrypt.TextEncryptorUtils;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.util.ClassUtils;
 
 /**
@@ -66,20 +68,35 @@ public class TextEncryptorConfigBootstrapper implements BootstrapRegistryInitial
 
 		// promote beans to context
 		registry.addCloseListener(event -> {
-			if (TextEncryptorUtils.isLegacyBootstrap(event.getApplicationContext().getEnvironment())) {
+			ConfigurableEnvironment environment = event.getApplicationContext().getEnvironment();
+			if (TextEncryptorUtils.isLegacyBootstrap(environment)) {
 				return;
 			}
 			BootstrapContext bootstrapContext = event.getBootstrapContext();
 			KeyProperties keyProperties = bootstrapContext.get(KeyProperties.class);
+			RsaProperties rsaProperties = null;
+			if (RSA_IS_PRESENT && BCPROV_IS_PRESENT) {
+				rsaProperties = bootstrapContext.get(RsaProperties.class);
+			}
+			if (bootstrapContext.get(TextEncryptor.class) instanceof TextEncryptorUtils.FailsafeTextEncryptor failsafe
+					&& failsafe.getDelegate() == null) {
+				// an EnvironmentPostProcessor may have added keys after the bootstrap
+				Binder binder = Binder.get(environment);
+				KeyProperties lateKeyProperties = binder.bindOrCreate(KeyProperties.PREFIX, KeyProperties.class);
+				if (TextEncryptorUtils.keysConfigured(lateKeyProperties)) {
+					keyProperties = lateKeyProperties;
+					if (rsaProperties != null) {
+						rsaProperties = binder.bindOrCreate(RsaProperties.PREFIX, RsaProperties.class);
+					}
+					failsafe.setDelegate(TextEncryptorUtils.createTextEncryptor(keyProperties, rsaProperties));
+				}
+			}
 			ConfigurableListableBeanFactory beanFactory = event.getApplicationContext().getBeanFactory();
 			if (keyProperties != null) {
 				beanFactory.registerSingleton("keyProperties", keyProperties);
 			}
-			if (RSA_IS_PRESENT && BCPROV_IS_PRESENT) {
-				RsaProperties rsaProperties = bootstrapContext.get(RsaProperties.class);
-				if (rsaProperties != null) {
-					beanFactory.registerSingleton("rsaProperties", rsaProperties);
-				}
+			if (rsaProperties != null) {
+				beanFactory.registerSingleton("rsaProperties", rsaProperties);
 			}
 			TextEncryptorUtils.promote(bootstrapContext, beanFactory);
 		});
